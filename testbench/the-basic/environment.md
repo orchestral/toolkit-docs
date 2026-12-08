@@ -94,6 +94,70 @@ class TestCase extends \Orchestra\Testbench\TestCase
 }
 ```
 
+### Using `WithConfig` Attribute
+
+When a test only needs to change one configuration value, you can use the `Orchestra\Testbench\Attributes\WithConfig` attribute instead of writing a `defineEnvironment()` method. The attribute can be added to a test class or a test method, and it can be repeated:
+
+```php
+use Orchestra\Testbench\Attributes\WithConfig; # [!code ++] # [!code focus]
+use PHPUnit\Framework\Attributes\Test;
+
+#[WithConfig('database.default', 'testing')] # [!code ++] # [!code focus]
+class TestCase extends \Orchestra\Testbench\TestCase
+{
+    #[Test]
+    #[WithConfig('fortify.limiters.login', '10,1')] # [!code ++] # [!code focus]
+    public function it_can_customize_login_limiter()
+    {
+        // write your tests
+    }
+}
+```
+
+#### Deferred Configuration
+
+By default, `WithConfig` waits until the application has booted before it sets the value. This lets the attribute override the defaults that a package's service provider registers with `mergeConfigFrom()` during `register()`.
+
+Some packages read configuration while their service providers boot, for example to register routes, middleware or rate limiters. A deferred value is set after that has happened, so the package never sees it. In this case, pass `defer: false` to set the value before the service providers boot:
+
+```php
+use Orchestra\Testbench\Attributes\WithConfig;
+use PHPUnit\Framework\Attributes\Test;
+
+class ConfirmablePasswordControllerTest extends TestCase
+{
+    #[Test]
+    #[WithConfig('fortify.limiters.confirm-password', '2,1', defer: false)] # [!code ++] # [!code focus]
+    public function password_confirmation_rate_limiter_can_be_configured()
+    {
+        // write your tests
+    }
+}
+```
+
+This replaces the longer `DefineEnvironment` approach:
+
+```php
+use Orchestra\Testbench\Attributes\DefineEnvironment; # [!code --]
+use Orchestra\Testbench\Attributes\WithConfig; # [!code ++]
+
+#[DefineEnvironment('withConfirmPasswordLimiter')] # [!code --] # [!code focus]
+#[WithConfig('fortify.limiters.confirm-password', '2,1', defer: false)] # [!code ++] # [!code focus]
+public function password_confirmation_rate_limiter_can_be_configured()
+{
+    // ...
+}
+
+protected function withConfirmPasswordLimiter($app) # [!code --:4] # [!code focus:4]
+{
+    $app['config']->set('fortify.limiters.confirm-password', '2,1');
+}
+```
+
+::: tip
+Laravel's own configuration keys (`app.*`, `auth.*`, `broadcasting.*`, `cache.*`, `database.*`, `filesystems.*`, `logging.*`, `mail.*`, `queue.*`, `services.*`, `session.*` and `view.*`) are never deferred, so they are always set before the service providers boot whatever `defer` is set to.
+:::
+
 ### Using Annotation
 
 ::: warning Deprecated
